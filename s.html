@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SmartStudy App</title>
+    
+    <!-- React & Tailwind Setup -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f3f4f6; }
+        /* Hide scrollbar for mobile feel */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Smooth transitions */
+        .page-enter { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- MOCK DATABASE (सिर्फ डेमो के लिए) ---
+        // असली ऐप में यह Firebase Database होगा
+        const initialDoubts = [
+            { id: 1, user: 'Rahul Kumar', role: 'student', question: 'Newton ka 3rd law kya hai?', aiAnswer: 'हर क्रिया की समान और विपरीत प्रतिक्रिया होती है (Action-Reaction).', teacherReply: '' },
+            { id: 2, user: 'Priya Singh', role: 'student', question: 'Thermodynamics explain karein.', aiAnswer: 'Thermodynamics ऊष्मा (Heat) और ऊर्जा (Energy) के संबंध का विज्ञान है.', teacherReply: 'सही कहा, इसके 3 मुख्य नियम हैं.' }
+        ];
+
+        // --- MAIN APP COMPONENT ---
+        function App() {
+            const [user, setUser] = useState(null); // null means not logged in
+            const [doubts, setDoubts] = useState(initialDoubts);
+
+            const handleLogin = (userData) => {
+                setUser(userData);
+            };
+
+            const handleLogout = () => {
+                setUser(null);
+            };
+
+            const addDoubt = (newDoubt) => {
+                setDoubts([newDoubt, ...doubts]);
+            };
+
+            const addReply = (id, reply) => {
+                const updated = doubts.map(d => d.id === id ? { ...d, teacherReply: reply } : d);
+                setDoubts(updated);
+            };
+
+            return (
+                <div className="min-h-screen flex justify-center">
+                    <div className="w-full max-w-md bg-white shadow-2xl min-h-screen relative overflow-hidden">
+                        {!user ? (
+                            <AuthScreen onLogin={handleLogin} />
+                        ) : user.role === 'admin' ? (
+                            <AdminPanel user={user} doubts={doubts} onReply={addReply} onLogout={handleLogout} />
+                        ) : (
+                            <StudentApp user={user} doubts={doubts} onAsk={addDoubt} onLogout={handleLogout} />
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // --- 1. AUTH SCREEN (Login) ---
+        function AuthScreen({ onLogin }) {
+            const [step, setStep] = useState(1);
+            const [phone, setPhone] = useState('');
+            const [otp, setOtp] = useState('');
+            const [name, setName] = useState('');
+            const [role, setRole] = useState('student');
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const sendOtp = () => {
+                if(phone.length < 10) return setError('कृपया 10 अंकों का नंबर डालें');
+                setLoading(true);
+                setTimeout(() => { setLoading(false); setStep(2); setError(''); }, 1000);
+            };
+
+            const verifyOtp = () => {
+                if(otp !== '123456') return setError('गलत OTP (Try 123456)');
+                setLoading(true);
+                setTimeout(() => { setLoading(false); setStep(3); setError(''); }, 1000);
+            };
+
+            const completeSetup = () => {
+                if(!name) return setError('नाम भरना जरूरी है');
+                onLogin({ name, phone, role });
+            };
+
+            return (
+                <div className="flex flex-col h-full bg-white page-enter">
+                    <div className="h-1/3 bg-blue-600 rounded-b-[40px] flex flex-col items-center justify-center text-white relative">
+                        <i className="fas fa-book-reader text-5xl mb-3"></i>
+                        <h1 className="text-3xl font-bold">SmartStudy</h1>
+                        <p className="text-blue-100">Login with Mobile</p>
+                    </div>
+
+                    <div className="p-8 flex-1">
+                        {step === 1 && (
+                            <div className="page-enter">
+                                <h2 className="text-2xl font-bold mb-2 text-gray-800">Login</h2>
+                                <p className="text-gray-500 mb-6">मोबाइल नंबर दर्ज करें</p>
+                                <div className="flex bg-gray-50 border rounded-xl p-3 items-center mb-4">
+                                    <span className="text-gray-500 mr-2">+91</span>
+                                    <input type="number" className="bg-transparent w-full outline-none font-medium text-lg" placeholder="98765 43210" value={phone} onChange={e => setPhone(e.target.value)} />
+                                </div>
+                                <button onClick={sendOtp} disabled={loading} className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-blue-700 transition">
+                                    {loading ? 'Sending...' : 'Get OTP'}
+                                </button>
+                                {error && <p className="text-red-500 text-center mt-3">{error}</p>}
+                            </div>
+                        )}
+
+                        {step === 2 && (
+                            <div className="page-enter">
+                                <h2 className="text-2xl font-bold mb-2 text-gray-800">Verify OTP</h2>
+                                <p className="text-gray-500 mb-6">OTP भेजा गया: {phone}</p>
+                                <input type="number" className="w-full bg-gray-50 border rounded-xl p-4 text-center text-3xl tracking-widest outline-blue-500 mb-2" placeholder="••••••" value={otp} onChange={e => setOtp(e.target.value)} />
+                                <p className="text-center text-gray-400 mb-4 text-sm">Demo OTP: <b>123456</b></p>
+                                <button onClick={verifyOtp} disabled={loading} className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-blue-700 transition">
+                                    {loading ? 'Verifying...' : 'Login'}
+                                </button>
+                                {error && <p className="text-red-500 text-center mt-3">{error}</p>}
+                            </div>
+                        )}
+
+                        {step === 3 && (
+                            <div className="page-enter">
+                                <h2 className="text-2xl font-bold mb-2 text-gray-800">Profile Setup</h2>
+                                <input type="text" className="w-full bg-gray-50 border rounded-xl p-4 outline-blue-500 mb-4" placeholder="आपका नाम" value={name} onChange={e => setName(e.target.value)} />
+                                
+                                <div className="grid grid-cols-2 gap-4 mb-6">
+                                    <div onClick={() => setRole('student')} className={`p-4 rounded-xl border-2 cursor-pointer text-center ${role === 'student' ? 'border-blue-500 bg-blue-50' : 'border-gray-100'}`}>
+                                        <i className="fas fa-user-graduate text-2xl mb-2 text-gray-600"></i>
+                                        <div className="font-bold text-gray-700">Student</div>
+                                    </div>
+                                    <div onClick={() => setRole('admin')} className={`p-4 rounded-xl border-2 cursor-pointer text-center ${role === 'admin' ? 'border-blue-500 bg-blue-50' : 'border-gray-100'}`}>
+                                        <i className="fas fa-chalkboard-teacher text-2xl mb-2 text-gray-600"></i>
+                                        <div className="font-bold text-gray-700">Teacher</div>
+                                    </div>
+                                </div>
+                                <button onClick={completeSetup} className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-blue-700 transition">Start App</button>
+                                {error && <p className="text-red-500 text-center mt-3">{error}</p>}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        // --- 2. STUDENT APP ---
+        function StudentApp({ user, doubts, onAsk, onLogout }) {
+            const [tab, setTab] = useState('home');
+            const [question, setQuestion] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            // Mock AI Logic
+            const askAI = () => {
+                if(!question) return;
+                setLoading(true);
+                // Simulate AI Delay
+                setTimeout(() => {
+                    const newDoubt = {
+                        id: Date.now(),
+                        user: user.name,
+                        role: 'student',
+                        question: question,
+                        aiAnswer: "यह एक AI जनरेटेड उत्तर है। (Demo Mode: असली AI के लिए Backend चाहिए)",
+                        teacherReply: ''
+                    };
+                    onAsk(newDoubt);
+                    setQuestion('');
+                    setLoading(false);
+                    setTab('doubts');
+                }, 1500);
+            };
+
+            return (
+                <div className="flex flex-col h-screen bg-gray-50 pb-20">
+                    <div className="bg-white p-4 shadow-sm flex justify-between items-center sticky top-0 z-10">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">{user.name[0]}</div>
+                            <div>
+                                <h2 className="font-bold text-gray-800">{user.name}</h2>
+                                <p className="text-xs text-gray-500">Class 10th - Student</p>
+                            </div>
+                        </div>
+                        <button onClick={onLogout} className="text-red-500"><i className="fas fa-sign-out-alt"></i></button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4">
+                        {tab === 'home' && (
+                            <div className="page-enter">
+                                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-6 text-white mb-6 shadow-lg">
+                                    <h3 className="font-bold text-lg">Welcome Back!</h3>
+                                    <p className="opacity-90 text-sm mb-4">आज आप क्या सीखना चाहेंगे?</p>
+                                    <div className="flex gap-4">
+                                        <div className="bg-white/20 p-3 rounded-xl flex-1 text-center backdrop-blur-sm">
+                                            <span className="block text-2xl font-bold">{doubts.length}</span>
+                                            <span className="text-xs">Doubts</span>
+                                        </div>
+                                        <div className="bg-white/20 p-3 rounded-xl flex-1 text-center backdrop-blur-sm">
+                                            <span className="block text-2xl font-bold">5</span>
+                                            <span className="text-xs">Videos</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <h3 className="font-bold text-gray-800 mb-3">Quick Actions</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <button onClick={() => setTab('ask')} className="p-4 bg-white rounded-xl shadow-sm text-left border border-gray-100">
+                                        <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 mb-2"><i className="fas fa-robot"></i></div>
+                                        <div className="font-bold text-gray-700">Ask AI</div>
+                                        <div className="text-xs text-gray-500">Instant Solution</div>
+                                    </button>
+                                    <button onClick={() => setTab('doubts')} className="p-4 bg-white rounded-xl shadow-sm text-left border border-gray-100">
+                                        <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-600 mb-2"><i className="fas fa-comments"></i></div>
+                                        <div className="font-bold text-gray-700">My Doubts</div>
+                                        <div className="text-xs text-gray-500">View History</div>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {tab === 'ask' && (
+                            <div className="page-enter h-full flex flex-col">
+                                <h2 className="text-xl font-bold mb-4">Ask Doubt</h2>
+                                <textarea className="flex-1 bg-white p-4 rounded-xl border-none outline-none resize-none shadow-sm mb-4 text-lg" placeholder="अपना सवाल यहाँ टाइप करें..." value={question} onChange={e => setQuestion(e.target.value)}></textarea>
+                                <button onClick={askAI} disabled={loading} className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg flex justify-center items-center gap-2">
+                                    {loading ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-paper-plane"></i>}
+                                    {loading ? 'AI सोच रहा है...' : 'Ask AI'}
+                                </button>
+                            </div>
+                        )}
+
+                        {tab === 'doubts' && (
+                            <div className="page-enter space-y-4">
+                                <h2 className="text-xl font-bold mb-4">My Doubts History</h2>
+                                {doubts.map(d => (
+                                    <div key={d.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                                        <p className="font-medium text-gray-800 mb-2">{d.question}</p>
+                                        <div className="bg-purple-50 p-3 rounded-lg border border-purple-100 text-sm mb-2">
+                                            <div className="flex gap-2 items-center mb-1 text-purple-700 font-bold text-xs"><i className="fas fa-robot"></i> AI Answer</div>
+                                            {d.aiAnswer}
+                                        </div>
+                                        {d.teacherReply && (
+                                            <div className="bg-green-50 p-3 rounded-lg border border-green-100 text-sm">
+                                                <div className="flex gap-2 items-center mb-1 text-green-700 font-bold text-xs"><i className="fas fa-chalkboard-teacher"></i> Teacher</div>
+                                                {d.teacherReply}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Bottom Nav */}
+                    <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t px-6 py-3 flex justify-between items-center z-50">
+                        <button onClick={() => setTab('home')} className={`flex flex-col items-center ${tab === 'home' ? 'text-blue-600' : 'text-gray-400'}`}>
+                            <i className="fas fa-home text-xl"></i>
+                            <span className="text-[10px] mt-1">Home</span>
+                        </button>
+                        <div className="relative -top-6">
+                            <button onClick={() => setTab('ask')} className="w-14 h-14 bg-blue-600 rounded-full shadow-lg shadow-blue-300 flex items-center justify-center text-white text-2xl">
+                                <i className="fas fa-plus"></i>
+                            </button>
+                        </div>
+                        <button onClick={() => setTab('doubts')} className={`flex flex-col items-center ${tab === 'doubts' ? 'text-blue-600' : 'text-gray-400'}`}>
+                            <i className="fas fa-comment-dots text-xl"></i>
+                            <span className="text-[10px] mt-1">Doubts</span>
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- 3. ADMIN PANEL ---
+        function AdminPanel({ user, doubts, onReply, onLogout }) {
+            const [replyText, setReplyText] = useState({});
+
+            const submitReply = (id) => {
+                if(replyText[id]) {
+                    onReply(id, replyText[id]);
+                    setReplyText({...replyText, [id]: ''});
+                }
+            };
+
+            return (
+                <div className="flex flex-col h-screen bg-gray-100">
+                    <div className="bg-gray-900 text-white p-4 flex justify-between items-center shadow-md">
+                        <div>
+                            <h2 className="font-bold text-lg">Admin Panel</h2>
+                            <p className="text-xs text-gray-400">Teacher: {user.name}</p>
+                        </div>
+                        <button onClick={onLogout} className="text-red-400 text-sm">Logout</button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        <h3 className="font-bold text-gray-700">Student Doubts (Live)</h3>
+                        {doubts.map(d => (
+                            <div key={d.id} className="bg-white rounded-xl shadow-sm p-4 border border-gray-200">
+                                <div className="flex justify-between mb-2">
+                                    <span className="font-bold text-blue-700 text-sm">{d.user}</span>
+                                    <span className="text-xs text-gray-400">Today</span>
+                                </div>
+                                <p className="font-medium text-gray-800 mb-3">{d.question}</p>
+                                
+                                <div className="bg-purple-50 p-2 rounded mb-3 text-xs text-gray-600 border border-purple-100">
+                                    <i className="fas fa-robot mr-1"></i> AI: {d.aiAnswer}
+                                </div>
+
+                                {d.teacherReply ? (
+                                    <div className="bg-green-50 p-2 rounded text-sm text-green-800 border border-green-100">
+                                        <b>You:</b> {d.teacherReply}
+                                    </div>
+                                ) : (
+                                    <div className="flex gap-2">
+                                        <input type="text" className="flex-1 border rounded px-3 py-2 text-sm outline-blue-500" placeholder="Reply here..." value={replyText[d.id] || ''} onChange={e => setReplyText({...replyText, [d.id]: e.target.value})} />
+                                        <button onClick={() => submitReply(d.id)} className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-bold">Send</button>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
